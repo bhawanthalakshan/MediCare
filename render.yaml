@@ -1,0 +1,71 @@
+# render.yaml — Render Blueprint for MediCare
+# Defines both services so Render can provision them from your GitHub repository.
+# https://render.com/docs/blueprint-spec
+#
+# After connecting your repo, set every env var marked sync: false
+# manually in the Render dashboard (they are NOT read from this file).
+
+services:
+  # ── Backend API — Render Web Service (Node.js) ─────────────────────────────
+  - type: web
+    name: medicare-api
+    runtime: node
+    region: singapore        # change to match your target region
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start   # calls: node server.js
+    healthCheckPath: /api/health
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # Render injects PORT automatically — do NOT set it manually
+      # PORT is consumed by server.js via process.env.PORT
+
+      # Set the following manually in the Render dashboard (not here):
+      - key: MONGO_URI
+        sync: false
+
+      - key: JWT_SECRET
+        sync: false
+
+      - key: JWT_EXPIRES_IN
+        value: 24h
+
+      # Must match the Render Static Site URL (no trailing slash)
+      - key: CLIENT_URL
+        sync: false
+
+      # Cloudinary — backend only, never in VITE_ variables
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+
+      - key: CLOUDINARY_API_KEY
+        sync: false
+
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+      # In-memory DB fallback is disabled in production
+      - key: ALLOW_MEMORY_DB
+        value: "false"
+
+  # ── Frontend — Render Static Site (Vite build) ────────────────────────────
+  - type: web
+    name: medicare-app
+    runtime: static
+    region: singapore        # match backend region
+    plan: free
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    # SPA fallback: client/public/_redirects handles this for Render
+    pullRequestPreviewsEnabled: false
+
+    envVars:
+      # Must match the Render Web Service URL (no trailing slash)
+      # e.g. https://medicare-api.onrender.com/api
+      - key: VITE_API_URL
+        sync: false

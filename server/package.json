@@ -1,0 +1,42 @@
+{
+  "name": "medicare-server",
+  "version": "1.0.0",
+  "description": "MediCare Backend API - Online Medical Appointment Booking & Management System",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "seed": "node seed.js",
+    "test": "node --test --test-concurrency=1 tests/**/*.test.js",
+    "bootstrap:admin": "node scripts/bootstrapAdmin.js"
+  },
+  "keywords": [
+    "medicare",
+    "mern",
+    "healthcare",
+    "appointment-booking"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.11.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^8.7.1",
+    "express-validator": "^7.1.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.4.1",
+    "multer": "^2.4.0",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^9.2.0",
+    "nodemon": "^3.1.2",
+    "supertest": "^7.3.1"
+  }
+}

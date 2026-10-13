@@ -1,0 +1,5 @@
+/* Render Static Site — SPA fallback routing
+   All paths that don't match a real file are served index.html so
+   React Router can handle client-side navigation on direct URL access
+   or page refresh. */
+/*  200
