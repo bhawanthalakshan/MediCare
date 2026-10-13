@@ -26,8 +26,15 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
   validate: { xForwardedForHeader: false },
   skip: (req) => {
-    // Never throttle health check probes
-    if (req.path === '/health' || req.originalUrl?.includes('/api/health')) return true;
+    // Never throttle health or readiness check probes
+    if (
+      req.path === '/health' ||
+      req.originalUrl?.includes('/api/health') ||
+      req.path === '/ready' ||
+      req.originalUrl?.includes('/api/ready')
+    ) {
+      return true;
+    }
     // Auth routes have their own dedicated authLimiter; do not double-count against general API quota
     if (req.path.startsWith('/auth') || req.originalUrl?.includes('/api/auth')) return true;
     return false;

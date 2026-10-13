@@ -18,6 +18,16 @@ const setupTestDB = async () => {
   process.env.JWT_SECRET = 'super_secure_test_jwt_secret_key_32_characters_long!';
   process.env.JWT_EXPIRES_IN = '1h';
 
+  if (mongoServer) {
+    try {
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.connection.close();
+      }
+      await mongoServer.stop();
+    } catch (_) {}
+    mongoServer = null;
+  }
+
   mongoServer = await MongoMemoryServer.create({
     instance: { startupTimeout: 60000 }
   });
@@ -28,12 +38,16 @@ const setupTestDB = async () => {
   await verifyIndexes();
 };
 
-
 const teardownTestDB = async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.connection.close();
+  try {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.dropDatabase();
+      await mongoose.connection.close();
+    }
+  } catch (_) {}
   if (mongoServer) {
     await mongoServer.stop();
+    mongoServer = null;
   }
 };
 
@@ -180,5 +194,6 @@ module.exports = {
   setupTestDB,
   teardownTestDB,
   clearCollections,
-  seedTestFixtures
+  seedTestFixtures,
+  getTestUri: () => (mongoServer ? mongoServer.getUri() : null)
 };
