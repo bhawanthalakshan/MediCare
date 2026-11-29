@@ -7,6 +7,13 @@ import Modal from '../../components/Modal';
 import ImageUpload from '../../components/ImageUpload';
 import { getDoctorImageUrl, handleImageError } from '../../utils/imageHelper';
 import DashboardLayout from '../../components/DashboardLayout';
+import {
+  AccountStatusBadge,
+  AccountActionButtons,
+  AccountConfirmModal,
+  AccountNotificationBanner,
+  executeAccountAction
+} from '../../components/AccountActions';
 
 const ManageDoctors = () => {
   const { t } = useTranslation();
@@ -44,6 +51,12 @@ const ManageDoctors = () => {
   const [editRemoveImage, setEditRemoveImage] = useState(false);
   const [editError, setEditError] = useState('');
   const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Account Management state
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [notification, setNotification] = useState(null);
+  const [processingUserId, setProcessingUserId] = useState(null);
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, action: null, account: null });
 
   const fetchData = async () => {
     try {
@@ -191,6 +204,59 @@ const ManageDoctors = () => {
 
   const setEditEditSubmitting = (val) => setEditSubmitting(val);
 
+  const toDoctorAccount = (doctor) => ({
+    _id: doctor.userId?._id,
+    name: doctor.userId?.name || 'N/A',
+    email: doctor.userId?.email || 'N/A',
+    role: 'doctor',
+    accountStatus: doctor.userId?.accountStatus || 'active',
+    extraLabel: 'Specialization',
+    extraValue: doctor.specializationId?.name || 'General'
+  });
+
+  const applyUpdatedUser = (updatedUser) => {
+    setDoctors((prev) =>
+      prev.map((d) =>
+        d.userId && d.userId._id === updatedUser._id
+          ? {
+              ...d,
+              userId: {
+                ...d.userId,
+                accountStatus: updatedUser.accountStatus,
+                deactivatedAt: updatedUser.deactivatedAt,
+                deletedAt: updatedUser.deletedAt
+              }
+            }
+          : d
+      )
+    );
+  };
+
+  const handleAccountAction = async (action, account) => {
+    if (!account?._id || processingUserId) return;
+    setProcessingUserId(account._id);
+    setNotification(null);
+    try {
+      const res = await executeAccountAction(action, account._id);
+      if (res.data.success) {
+        applyUpdatedUser(res.data.data);
+        setNotification({ type: 'success', message: `${account.name}: ${res.data.message}` });
+      }
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to update doctor account status'
+      });
+    } finally {
+      setProcessingUserId(null);
+      setConfirmModal({ isOpen: false, action: null, account: null });
+    }
+  };
+
+  const filteredDoctors = filterStatus === 'all'
+    ? doctors
+    : doctors.filter((d) => (d.userId?.accountStatus || 'active') === filterStatus);
+
   if (loading) return <DashboardLayout title="Doctors"><LoadingSpinner text="Loading doctors directory..." /></DashboardLayout>;
 
   return (
@@ -205,7 +271,24 @@ const ManageDoctors = () => {
             <UserPlus size={16} /> Register New Doctor
           </button>
         </div>
+        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+          {['all', 'active', 'deactivated', 'deleted'].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilterStatus(st)}
+              className={`btn btn-sm ${filterStatus === st ? 'btn-primary' : 'btn-secondary'}`}
+            >
+              {st === 'all' ? t('accountActions.allStatuses') : t(`status.${st}`)}
+            </button>
+          ))}
+        </div>
       </div>
+
+      <AccountNotificationBanner
+        notification={notification}
+        onDismiss={() => setNotification(null)}
+      />
 
       <div className="table-container">
         <table className="custom-table">
@@ -217,16 +300,19 @@ const ManageDoctors = () => {
               <th>Experience</th>
               <th>License No.</th>
               <th>Contact Email</th>
+              <th>{t('accountActions.statusColumn')}</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {doctors.length === 0 ? (
+            {filteredDoctors.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem' }}>No doctors found.</td>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>No doctors found.</td>
               </tr>
             ) : (
-              doctors.map((d) => (
+              filteredDoctors.map((d) => {
+                const account = toDoctorAccount(d);
+                return (
                 <tr key={d._id}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -256,19 +342,29 @@ const ManageDoctors = () => {
                   <td>{d.experience} yrs</td>
                   <td>{d.licenseNumber || 'Pending'}</td>
                   <td>{d.userId?.email || 'N/A'}</td>
+                  <td><AccountStatusBadge status={account.accountStatus} /></td>
                   <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(d)}
-                      className="btn btn-secondary btn-sm"
-                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
-                      title="Edit Doctor Profile"
-                    >
-                      <Edit2 size={13} /> {t('actions.edit')}
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(d)}
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
+                        title="Edit Doctor Profile"
+                      >
+                        <Edit2 size={13} /> {t('actions.edit')}
+                      </button>
+                      <AccountActionButtons
+                        account={account}
+                        processingId={processingUserId}
+                        onRequestConfirm={(action, target) => setConfirmModal({ isOpen: true, action, account: target })}
+                        onReactivate={(target) => handleAccountAction('reactivate', target)}
+                      />
+                    </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
@@ -459,6 +555,13 @@ const ManageDoctors = () => {
           </div>
         </form>
       </Modal>
+
+      <AccountConfirmModal
+        modalState={confirmModal}
+        onClose={() => setConfirmModal({ isOpen: false, action: null, account: null })}
+        onConfirm={() => handleAccountAction(confirmModal.action, confirmModal.account)}
+        processing={Boolean(processingUserId)}
+      />
     </DashboardLayout>
   );
 };

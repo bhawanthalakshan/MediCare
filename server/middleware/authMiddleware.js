@@ -96,6 +96,22 @@ const protect = async (req, res, next) => {
       });
     }
 
+    const accountStatus = user.accountStatus || 'active';
+    if (accountStatus === 'deactivated') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Your account has been deactivated. Access denied.'
+      });
+    }
+    if (accountStatus === 'deleted') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DELETED',
+        message: 'This account has been deleted. Access denied.'
+      });
+    }
+
     req.user = user;
     req.token = token;
     req.jti = decoded.jti;

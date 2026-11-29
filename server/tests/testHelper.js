@@ -119,7 +119,7 @@ const seedTestFixtures = async () => {
   // Patient 1
   const patient1User = await User.create({
     name: 'Patient One',
-    email: 'patient1.test@gmail.com',
+    email: 'patient1test@gmail.com',
     password: 'PatientPassword123!',
     role: 'patient',
     phone: '+94 77 333 3333'
@@ -134,7 +134,7 @@ const seedTestFixtures = async () => {
   // Patient 2
   const patient2User = await User.create({
     name: 'Patient Two',
-    email: 'patient2.test@gmail.com',
+    email: 'patient2test@gmail.com',
     password: 'PatientPassword123!',
     role: 'patient',
     phone: '+94 77 444 4444'

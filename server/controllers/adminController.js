@@ -34,7 +34,7 @@ const getAllUsers = async (req, res, next) => {
 const getAllPatients = async (req, res, next) => {
   try {
     const patients = await Patient.find()
-      .populate('userId', 'name email phone createdAt')
+      .populate('userId', 'name email phone createdAt accountStatus deactivatedAt deletedAt')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -53,7 +53,7 @@ const getAllPatients = async (req, res, next) => {
 const getAllDoctors = async (req, res, next) => {
   try {
     const doctors = await Doctor.find()
-      .populate('userId', 'name email phone createdAt')
+      .populate('userId', 'name email phone createdAt accountStatus deactivatedAt deletedAt')
       .populate('specializationId', 'name')
       .sort({ createdAt: -1 });
 
@@ -463,6 +463,183 @@ const getSystemReports = async (req, res, next) => {
   }
 };
 
+const ACCOUNT_TRANSITIONS = {
+  deactivate: {
+    allowedFrom: ['active'],
+    nextStatus: 'deactivated',
+    auditAction: 'DEACTIVATE_USER_ACCOUNT',
+    successMessage: 'Account deactivated successfully',
+    invalidFromErrors: {
+      deactivated: { code: 'ACCOUNT_ALREADY_DEACTIVATED', message: 'Account is already deactivated' },
+      deleted: { code: 'ACCOUNT_ALREADY_DELETED', message: 'Cannot deactivate a deleted account. Restore the account first.' }
+    },
+    applyTimestamps: (user) => {
+      user.deactivatedAt = new Date();
+    }
+  },
+  reactivate: {
+    allowedFrom: ['deactivated'],
+    nextStatus: 'active',
+    auditAction: 'REACTIVATE_USER_ACCOUNT',
+    successMessage: 'Account reactivated successfully',
+    invalidFromErrors: {
+      active: { code: 'ACCOUNT_ALREADY_ACTIVE', message: 'Account is already active' },
+      deleted: { code: 'ACCOUNT_DELETED_USE_RESTORE', message: 'Deleted accounts cannot be reactivated directly. Use restore instead.' }
+    },
+    applyTimestamps: (user) => {
+      user.deactivatedAt = null;
+    }
+  },
+  delete: {
+    allowedFrom: ['active', 'deactivated'],
+    nextStatus: 'deleted',
+    auditAction: 'SOFT_DELETE_USER_ACCOUNT',
+    successMessage: 'Account deleted successfully',
+    invalidFromErrors: {
+      deleted: { code: 'ACCOUNT_ALREADY_DELETED', message: 'Account is already deleted' }
+    },
+    applyTimestamps: (user) => {
+      user.deletedAt = new Date();
+    }
+  },
+  restore: {
+    allowedFrom: ['deleted'],
+    nextStatus: 'active',
+    auditAction: 'RESTORE_USER_ACCOUNT',
+    successMessage: 'Account restored successfully',
+    invalidFromErrors: {
+      active: { code: 'ACCOUNT_NOT_DELETED', message: 'Only deleted accounts can be restored' },
+      deactivated: { code: 'ACCOUNT_NOT_DELETED', message: 'Only deleted accounts can be restored' }
+    },
+    applyTimestamps: (user) => {
+      user.deletedAt = null;
+      user.deactivatedAt = null;
+    }
+  }
+};
+
+/**
+ * Resolves and validates a target Doctor or Patient user for admin account management.
+ * Blocks any self-modification or modifications to Administrator accounts.
+ */
+const resolveManagedUser = async (targetUserId, requestingAdmin) => {
+  if (!isValidObjectId(targetUserId)) {
+    return {
+      error: {
+        status: 400,
+        code: 'INVALID_USER_ID',
+        message: 'Invalid user ID format'
+      }
+    };
+  }
+
+  const user = await User.findById(targetUserId);
+  if (!user) {
+    return {
+      error: {
+        status: 404,
+        code: 'USER_NOT_FOUND',
+        message: 'User account not found'
+      }
+    };
+  }
+
+  if (user._id.equals(requestingAdmin._id)) {
+    return {
+      error: {
+        status: 403,
+        code: 'SELF_ACCOUNT_MODIFICATION_FORBIDDEN',
+        message: 'Administrators cannot deactivate, modify, or delete their own account'
+      }
+    };
+  }
+
+  if (user.role === 'admin' || !['doctor', 'patient'].includes(user.role)) {
+    return {
+      error: {
+        status: 403,
+        code: 'ADMIN_ACCOUNT_PROTECTED',
+        message: 'Administrator accounts cannot be deactivated or deleted'
+      }
+    };
+  }
+
+  return { user };
+};
+
+/**
+ * Factory for admin account status transition controllers (deactivate, reactivate, soft delete, restore).
+ */
+const executeAccountTransition = (actionKey) => async (req, res, next) => {
+  try {
+    const config = ACCOUNT_TRANSITIONS[actionKey];
+    const { user, error } = await resolveManagedUser(req.params.id, req.user);
+    if (error) {
+      return res.status(error.status).json({
+        success: false,
+        code: error.code,
+        message: error.message
+      });
+    }
+
+    const currentStatus = user.accountStatus || 'active';
+    if (!config.allowedFrom.includes(currentStatus)) {
+      const errInfo = config.invalidFromErrors[currentStatus] || {
+        code: 'INVALID_ACCOUNT_STATUS_TRANSITION',
+        message: `Cannot ${actionKey} an account with status '${currentStatus}'`
+      };
+      return res.status(400).json({
+        success: false,
+        code: errInfo.code,
+        message: errInfo.message
+      });
+    }
+
+    user.accountStatus = config.nextStatus;
+    config.applyTimestamps(user);
+    await user.save();
+
+    auditLog(config.auditAction, req.user, {
+      targetUserId: user._id,
+      targetEmail: user.email,
+      targetRole: user.role,
+      previousStatus: currentStatus,
+      newStatus: config.nextStatus
+    });
+
+    const sanitizedUser = user.toObject();
+    delete sanitizedUser.password;
+
+    return res.json({
+      success: true,
+      message: config.successMessage,
+      data: sanitizedUser
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Deactivate a doctor or patient account
+// @route   PATCH /api/admin/users/:id/deactivate
+// @access  Private/Admin
+const deactivateUserAccount = executeAccountTransition('deactivate');
+
+// @desc    Reactivate a deactivated doctor or patient account
+// @route   PATCH /api/admin/users/:id/reactivate
+// @access  Private/Admin
+const reactivateUserAccount = executeAccountTransition('reactivate');
+
+// @desc    Soft-delete a doctor or patient account (preserves all related records)
+// @route   DELETE /api/admin/users/:id
+// @access  Private/Admin
+const softDeleteUserAccount = executeAccountTransition('delete');
+
+// @desc    Restore a soft-deleted doctor or patient account
+// @route   PATCH /api/admin/users/:id/restore
+// @access  Private/Admin
+const restoreUserAccount = executeAccountTransition('restore');
+
 module.exports = {
   getAllUsers,
   getAllPatients,
@@ -472,5 +649,9 @@ module.exports = {
   uploadDoctorImageByAdmin,
   getAllAppointments,
   getDashboardStats,
-  getSystemReports
+  getSystemReports,
+  deactivateUserAccount,
+  reactivateUserAccount,
+  softDeleteUserAccount,
+  restoreUserAccount
 };

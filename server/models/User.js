@@ -28,6 +28,19 @@ const userSchema = new mongoose.Schema(
     phone: {
       type: String,
       default: ''
+    },
+    accountStatus: {
+      type: String,
+      enum: ['active', 'deactivated', 'deleted'],
+      default: 'active'
+    },
+    deactivatedAt: {
+      type: Date,
+      default: null
+    },
+    deletedAt: {
+      type: Date,
+      default: null
     }
   },
   {

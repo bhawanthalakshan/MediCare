@@ -26,6 +26,13 @@ const getDoctors = async (req, res, next) => {
       query.specializationId = specialization;
     }
 
+    // Exclude deactivated or soft-deleted doctor accounts from public directory
+    const activeDoctorUsers = await User.find({
+      role: 'doctor',
+      accountStatus: { $nin: ['deactivated', 'deleted'] }
+    }).select('_id');
+    query.userId = { $in: activeDoctorUsers.map((u) => u._id) };
+
     // Public doctor view: Exclude sensitive personal data (email, phone, SLMC license)
     let doctors = await Doctor.find(query)
       .select('-licenseNumber')

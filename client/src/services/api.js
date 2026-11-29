@@ -19,12 +19,18 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for auth token expiration
+// Response interceptor for auth token expiration or deactivated/deleted account
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
-      // Clear invalid credentials if expired
+    const code = error.response?.data?.code;
+    if (
+      error.response &&
+      (error.response.status === 401 ||
+        code === 'ACCOUNT_DEACTIVATED' ||
+        code === 'ACCOUNT_DELETED')
+    ) {
+      // Clear invalid credentials if expired or account blocked
       if (localStorage.getItem('medicare_token')) {
         localStorage.removeItem('medicare_token');
         localStorage.removeItem('medicare_user');

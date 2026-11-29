@@ -47,7 +47,6 @@
     "slotUnavailable": "Selected appointment slot is unavailable. Please select another slot.",
     "privacyNotice": "Your privacy matters. Your account is protected by access controls."
   },
-
   "home": {
     "heroTitle": "Book the right doctor at the right time.",
     "heroSubtitle": "MediCare makes it simple to discover doctors, check availability, and manage your medical appointments online with complete ease.",
@@ -124,7 +123,25 @@
     "confirmed": "Confirmed",
     "rejected": "Rejected",
     "cancelled": "Cancelled",
-    "completed": "Completed"
+    "completed": "Completed",
+    "active": "Active",
+    "deactivated": "Deactivated",
+    "deleted": "Deleted"
+  },
+  "accountActions": {
+    "statusColumn": "Account Status",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "restore": "Restore",
+    "protected": "Protected",
+    "allStatuses": "All Statuses",
+    "confirmDeactivateTitle": "Deactivate Account",
+    "confirmDeactivateMsg": "This user will not be able to log in until reactivated. All existing appointments and medical records will be preserved.",
+    "confirmDeleteTitle": "Delete Account",
+    "confirmDeleteMsg": "This will mark the account as deleted and disable login. All historical appointments, medical records, and database relationships will be safely preserved.",
+    "confirmRestoreTitle": "Restore Deleted Account",
+    "confirmRestoreMsg": "This will restore the deleted account to Active status and allow the user to log in again."
   },
   "actions": {
     "confirm": "Confirm",

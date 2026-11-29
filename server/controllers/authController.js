@@ -94,11 +94,27 @@ const loginUser = async (req, res, next) => {
     const user = await User.findOne({ email: normalizedEmail });
 
     // Constant-time-like check: Avoid disclosing whether the email exists
-    if (!user || !(await user.matchPassword(password))) {
+   if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({
         success: false,
         code: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password'
+      });
+    }
+
+    const accountStatus = user.accountStatus || 'active';
+    if (accountStatus === 'deactivated') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Your account has been deactivated. Please contact an administrator.'
+      });
+    }
+    if (accountStatus === 'deleted') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DELETED',
+        message: 'This account has been deleted and can no longer be accessed.'
       });
     }
 
@@ -122,6 +138,7 @@ const loginUser = async (req, res, next) => {
         email: user.email,
         role: user.role,
         phone: user.phone,
+        accountStatus,
         profile: profileData,
         token
       }
@@ -183,6 +200,7 @@ const getMe = async (req, res, next) => {
         email: user.email,
         role: user.role,
         phone: user.phone,
+        accountStatus: user.accountStatus || 'active',
         profile: profileData
       }
     });

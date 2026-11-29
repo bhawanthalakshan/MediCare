@@ -776,6 +776,20 @@ img { display: block; max-width: 100%; }
 }
 .btn-danger:hover { background: #B91C1C; }
 
+.btn-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+.btn-warning:hover { background: #FDE68A; }
+
+.btn-success {
+  background: var(--color-success);
+  color: #fff;
+  border-color: var(--color-success);
+}
+.btn-success:hover { background: #15803D; }
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
@@ -892,8 +906,10 @@ img { display: block; max-width: 100%; }
 .badge-completed{ background: var(--color-success-bg);  color: var(--color-success); }
 .badge-cancelled{ background: var(--color-danger-bg);   color: var(--color-danger); }
 .badge-rejected { background: var(--color-danger-bg);   color: var(--color-danger); }
-.badge-active   { background: var(--color-primary-light); color: var(--color-primary-deep); }
-.badge-role     { background: var(--color-surface2);    color: var(--color-text-muted); }
+.badge-active      { background: var(--color-success-bg); color: var(--color-success); }
+.badge-deactivated { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge-deleted     { background: var(--color-danger-bg);  color: var(--color-danger); }
+.badge-role        { background: var(--color-surface2);   color: var(--color-text-muted); }
 
 /* ── Tables ───────────────────────────────────────────────── */
 .table-container {

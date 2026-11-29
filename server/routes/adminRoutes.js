@@ -9,7 +9,11 @@ const {
   uploadDoctorImageByAdmin,
   getAllAppointments,
   getDashboardStats,
-  getSystemReports
+  getSystemReports,
+  deactivateUserAccount,
+  reactivateUserAccount,
+  softDeleteUserAccount,
+  restoreUserAccount
 } = require('../controllers/adminController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/roleMiddleware');
@@ -19,6 +23,10 @@ router.use(protect);
 router.use(authorize('admin'));
 
 router.get('/users', getAllUsers);
+router.patch('/users/:id/deactivate', deactivateUserAccount);
+router.patch('/users/:id/reactivate', reactivateUserAccount);
+router.patch('/users/:id/restore', restoreUserAccount);
+router.delete('/users/:id', softDeleteUserAccount);
 router.get('/patients', getAllPatients);
 router.get('/doctors', getAllDoctors);
 router.post('/doctors', handleDoctorImageUpload('profileImage'), createDoctor);

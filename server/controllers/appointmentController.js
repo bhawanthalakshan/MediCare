@@ -72,13 +72,21 @@ const createAppointment = async (req, res, next) => {
       });
     }
 
-    // Verify doctor exists
-    const doctor = await Doctor.findById(doctorId).populate('userId', 'name');
+    // Verify doctor exists and account is active
+    const doctor = await Doctor.findById(doctorId).populate('userId', 'name accountStatus');
     if (!doctor) {
       return res.status(404).json({
         success: false,
         code: 'DOCTOR_NOT_FOUND',
         message: 'Selected doctor does not exist'
+      });
+    }
+
+    if ((doctor.userId?.accountStatus || 'active') !== 'active') {
+      return res.status(400).json({
+        success: false,
+        code: 'DOCTOR_UNAVAILABLE',
+        message: 'This doctor account is currently unavailable for appointments'
       });
     }
 
@@ -549,7 +557,7 @@ const rescheduleAppointment = async (req, res, next) => {
       })
       .populate({
         path: 'doctorId',
-        populate: { path: 'userId', select: 'name' }
+        populate: { path: 'userId', select: 'name accountStatus' }
       });
 
     if (!appointment) {
@@ -581,6 +589,14 @@ const rescheduleAppointment = async (req, res, next) => {
         success: false,
         code: 'UNAUTHORIZED_RESCHEDULE',
         message: 'You are not authorized to reschedule this appointment'
+      });
+    }
+
+    if ((appointment.doctorId?.userId?.accountStatus || 'active') !== 'active') {
+      return res.status(400).json({
+        success: false,
+        code: 'DOCTOR_UNAVAILABLE',
+        message: 'This doctor account is currently unavailable for rescheduling'
       });
     }
 
