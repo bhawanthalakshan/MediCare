@@ -4,6 +4,27 @@ import { useTranslation } from 'react-i18next';
 import { User, Mail, Lock, Phone, UserPlus, AlertCircle, Eye, EyeOff, Activity } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
+const Field = ({ id, label, icon: Icon, type = 'text', value, onChange, placeholder, required, disabled, after }) => (
+  <div className="form-group">
+    <label htmlFor={id} className="form-label"><Icon size={14} /> {label}</label>
+    <div style={{ position: 'relative' }}>
+      <Icon size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-faint)', pointerEvents: 'none' }} />
+      <input
+        id={id}
+        type={type}
+        className="form-input"
+        required={required}
+        disabled={disabled}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        style={{ paddingLeft: '2.4rem', paddingRight: after ? '2.75rem' : undefined }}
+      />
+      {after}
+    </div>
+  </div>
+);
+
 const Register = () => {
   const { t } = useTranslation();
   const { register } = useAuth();
@@ -36,27 +57,6 @@ const Register = () => {
       setSubmitting(false);
     }
   };
-
-  const Field = ({ id, label, icon: Icon, type = 'text', value, onChange, placeholder, required, after }) => (
-    <div className="form-group">
-      <label htmlFor={id} className="form-label"><Icon size={14} /> {label}</label>
-      <div style={{ position: 'relative' }}>
-        <Icon size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-faint)', pointerEvents: 'none' }} />
-        <input
-          id={id}
-          type={type}
-          className="form-input"
-          required={required}
-          disabled={submitting}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          style={{ paddingLeft: '2.4rem', paddingRight: after ? '2.75rem' : undefined }}
-        />
-        {after}
-      </div>
-    </div>
-  );
 
   return (
     <div className="auth-split-layout">
@@ -94,9 +94,9 @@ const Register = () => {
           )}
 
           <form onSubmit={handleSubmit}>
-            <Field id="reg-name"    label={t('auth.fullName')} icon={User}  value={form.name}    onChange={set('name')}    placeholder="Full name" required />
-            <Field id="reg-email"   label={t('auth.email')}    icon={Mail}  value={form.email}   onChange={set('email')}   placeholder="name@example.com" required type="email" />
-            <Field id="reg-phone"   label={t('auth.phone')}    icon={Phone} value={form.phone}   onChange={set('phone')}   placeholder="+94 77 123 4567" />
+            <Field id="reg-name"    label={t('auth.fullName')} icon={User}  value={form.name}    onChange={set('name')}    placeholder="Full name" required disabled={submitting} />
+            <Field id="reg-email"   label={t('auth.email')}    icon={Mail}  value={form.email}   onChange={set('email')}   placeholder="name@example.com" required type="email" disabled={submitting} />
+            <Field id="reg-phone"   label={t('auth.phone')}    icon={Phone} value={form.phone}   onChange={set('phone')}   placeholder="+94 77 123 4567" disabled={submitting} />
 
             {/* Password with toggle */}
             <div className="form-group">
@@ -125,7 +125,7 @@ const Register = () => {
               </div>
             </div>
 
-            <Field id="reg-confirm" label={t('auth.confirmPassword')} icon={Lock} type={showPassword ? 'text' : 'password'} value={form.confirm} onChange={set('confirm')} placeholder="••••••••" required />
+            <Field id="reg-confirm" label={t('auth.confirmPassword')} icon={Lock} type={showPassword ? 'text' : 'password'} value={form.confirm} onChange={set('confirm')} placeholder="••••••••" required disabled={submitting} />
 
             <button type="submit" disabled={submitting} className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: '0.5rem', fontWeight: 700 }}>
               {submitting ? (
