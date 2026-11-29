@@ -5,7 +5,7 @@ import Modal from '../../components/Modal';
 import api from '../../services/api';
 import { getDoctorImageUrl, handleImageError } from '../../utils/imageHelper';
 
-const BookAppointmentModal = ({ isOpen, onClose, doctor, availabilities = [] }) => {
+const BookAppointmentModal = ({ isOpen, onClose, doctor, availabilities = [], onBookingSuccess }) => {
   const { t } = useTranslation();
 
   const [step, setStep] = useState(1);
@@ -60,9 +60,21 @@ const BookAppointmentModal = ({ isOpen, onClose, doctor, availabilities = [] }) 
       if (res.data.success) {
         setConfirmedAppointment(res.data.data);
         setStep(5); // Success confirmation step
+        if (onBookingSuccess) {
+          onBookingSuccess();
+        }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to book appointment. Please select another slot.');
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      if (status === 409 || code === 'SLOT_NOT_AVAILABLE' || code === 'APPOINTMENT_SLOT_UNAVAILABLE') {
+        setError(err.response?.data?.message || t('auth.slotUnavailable'));
+        if (onBookingSuccess) {
+          onBookingSuccess();
+        }
+      } else {
+        setError(err.response?.data?.message || 'Failed to book appointment. Please select another slot.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -131,19 +143,23 @@ const BookAppointmentModal = ({ isOpen, onClose, doctor, availabilities = [] }) 
             <button type="button" onClick={() => setStep(1)} className="btn btn-secondary btn-sm">Change Date</button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
-            {timeSlots.map((slot) => (
-              <button
-                key={slot._id}
-                type="button"
-                onClick={() => handleTimeSelect(slot.startTime)}
-                className="btn btn-primary btn-sm"
-                style={{ width: '100%', justifyContent: 'center' }}
-              >
-                {slot.startTime}
-              </button>
-            ))}
-          </div>
+          {timeSlots.length === 0 ? (
+            <p style={{ fontSize: '0.85rem', color: 'var(--color-warning)' }}>{t('booking.noSlotsOnDate')}</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
+              {timeSlots.map((slot) => (
+                <button
+                  key={slot._id}
+                  type="button"
+                  onClick={() => handleTimeSelect(slot.startTime)}
+                  className="btn btn-primary btn-sm"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  {slot.startTime}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

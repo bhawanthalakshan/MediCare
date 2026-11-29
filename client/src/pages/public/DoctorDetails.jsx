@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Award, Clock, Calendar, CheckCircle, Stethoscope, ArrowLeft, ShieldCheck, DollarSign } from 'lucide-react';
@@ -18,6 +18,15 @@ const DoctorDetails = () => {
   const [availabilities, setAvailabilities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+
+  const fetchAvailability = useCallback(async () => {
+    try {
+      const availRes = await api.get(`/doctors/${id}/availability`);
+      if (availRes.data.success) setAvailabilities(availRes.data.data);
+    } catch (err) {
+      console.error('Failed to refresh doctor availability:', err);
+    }
+  }, [id]);
 
   useEffect(() => {
     const fetchDoctorDetails = async () => {
@@ -39,6 +48,14 @@ const DoctorDetails = () => {
     fetchDoctorDetails();
   }, [id]);
 
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchAvailability();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [fetchAvailability]);
+
   const handleBookClick = () => {
     if (!user) {
       navigate('/login');
@@ -48,6 +65,7 @@ const DoctorDetails = () => {
       alert('Only patients can book appointments. Please log in with a patient account.');
       return;
     }
+    fetchAvailability();
     setIsBookingOpen(true);
   };
 
@@ -57,6 +75,7 @@ const DoctorDetails = () => {
   const doctorName = doctor.userId ? doctor.userId.name : 'Dr. Specialist';
   const specName = doctor.specializationId ? doctor.specializationId.name : 'General Specialist';
   const consultationFee = doctor.consultationFee ? `LKR ${Number(doctor.consultationFee).toLocaleString()}` : null;
+  const availableSlots = availabilities.filter((a) => a.isAvailable);
 
   return (
     <div className="container" style={{ padding: '2.5rem 0 4rem' }}>
@@ -168,11 +187,11 @@ const DoctorDetails = () => {
                 <Calendar size={20} style={{ color: 'var(--color-primary)' }} /> {t('doctors.availableSlots')}
               </h3>
               <span style={{ fontSize: '0.825rem', color: 'var(--color-text-muted)' }}>
-                {availabilities.filter(a => a.isAvailable).length} slots available
+                {availableSlots.length} slots available
               </span>
             </div>
 
-            {availabilities.length === 0 ? (
+            {availableSlots.length === 0 ? (
               <div style={{ padding: '2rem', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: 'var(--radius-md)', border: '1px dashed var(--color-border)' }}>
                 <p style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)', marginBottom: 0 }}>
                   No published consultation slots currently available. Please check back later or select another specialist.
@@ -180,28 +199,28 @@ const DoctorDetails = () => {
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '0.85rem' }}>
-                {availabilities.map((slot) => (
+                {availableSlots.map((slot) => (
                   <div
                     key={slot._id}
                     style={{
                       padding: '0.85rem 1rem',
-                      border: slot.isAvailable ? '1px solid #CCFBF1' : '1px solid var(--color-border)',
+                      border: '1px solid #CCFBF1',
                       borderRadius: 'var(--radius-md)',
-                      backgroundColor: slot.isAvailable ? '#F0FDFA' : '#F8FAFC',
+                      backgroundColor: '#F0FDFA',
                       fontSize: '0.85rem',
                       textAlign: 'center',
                       transition: 'transform var(--transition-fast)'
                     }}
                   >
-                    <div style={{ fontWeight: '700', color: slot.isAvailable ? 'var(--color-navy)' : 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                    <div style={{ fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.2rem' }}>
                       {slot.date}
                     </div>
-                    <div style={{ color: slot.isAvailable ? 'var(--color-primary)' : 'var(--color-text-light)', fontSize: '0.825rem', fontWeight: '600' }}>
+                    <div style={{ color: 'var(--color-primary)', fontSize: '0.825rem', fontWeight: '600' }}>
                       {slot.startTime} – {slot.endTime}
                     </div>
                     <div style={{ marginTop: '0.4rem' }}>
-                      <span className={`badge ${slot.isAvailable ? 'badge-confirmed' : 'badge-cancelled'}`} style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>
-                        {slot.isAvailable ? 'Available' : 'Booked'}
+                      <span className="badge badge-confirmed" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>
+                        Available
                       </span>
                     </div>
                   </div>
@@ -218,7 +237,8 @@ const DoctorDetails = () => {
           isOpen={isBookingOpen}
           onClose={() => setIsBookingOpen(false)}
           doctor={doctor}
-          availabilities={availabilities}
+          availabilities={availableSlots}
+          onBookingSuccess={fetchAvailability}
         />
       )}
     </div>

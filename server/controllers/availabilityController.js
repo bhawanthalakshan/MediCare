@@ -1,5 +1,6 @@
 const Availability = require('../models/Availability');
 const Doctor = require('../models/Doctor');
+const { getDoctorAvailabilitySlots } = require('../utils/slotAvailability');
 const {
   isValidObjectId,
   isValidDateFormat,
@@ -131,11 +132,11 @@ const getAvailabilityByDoctor = async (req, res, next) => {
       });
     }
 
-    const { date } = req.query;
-    let query = { doctorId: req.params.doctorId };
+    const { date, availableOnly } = req.query;
+    let normalizedDate;
 
     if (date) {
-      const normalizedDate = normalizeDate(date);
+      normalizedDate = normalizeDate(date);
       if (!isValidDateFormat(normalizedDate)) {
         return res.status(400).json({
           success: false,
@@ -143,12 +144,14 @@ const getAvailabilityByDoctor = async (req, res, next) => {
           message: 'Date must be formatted as YYYY-MM-DD'
         });
       }
-      query.date = normalizedDate;
     }
 
+    const slots = await getDoctorAvailabilitySlots(req.params.doctorId, {
+      date: normalizedDate,
+      onlyAvailable: availableOnly === 'true'
+    });
 
-    const slots = await Availability.find(query).sort({ date: 1, startTime: 1 });
-
+    res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
       count: slots.length,

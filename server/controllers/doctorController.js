@@ -2,7 +2,8 @@ const Doctor = require('../models/Doctor');
 const User = require('../models/User');
 const Availability = require('../models/Availability');
 const Specialization = require('../models/Specialization');
-const { isValidObjectId, isValidDateFormat, isValidPhone, escapeRegex } = require('../utils/validators');
+const { isValidObjectId, isValidDateFormat, isValidPhone, normalizeDate, escapeRegex } = require('../utils/validators');
+const { getDoctorAvailabilitySlots } = require('../utils/slotAvailability');
 const { deleteDoctorImage } = require('../middleware/uploadMiddleware');
 
 
@@ -293,21 +294,25 @@ const getDoctorAvailability = async (req, res, next) => {
     }
 
     const { date } = req.query;
-    let query = { doctorId: doctor._id, isAvailable: true };
+    let normalizedDate;
 
     if (date) {
-      if (!isValidDateFormat(date)) {
+      normalizedDate = normalizeDate(date);
+      if (!isValidDateFormat(normalizedDate)) {
         return res.status(400).json({
           success: false,
           code: 'INVALID_DATE_FORMAT',
           message: 'Date must be formatted as YYYY-MM-DD'
         });
       }
-      query.date = date;
     }
 
-    const availabilities = await Availability.find(query).sort({ date: 1, startTime: 1 });
+    const availabilities = await getDoctorAvailabilitySlots(doctor._id, {
+      date: normalizedDate,
+      onlyAvailable: true
+    });
 
+    res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
       count: availabilities.length,

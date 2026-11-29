@@ -109,11 +109,11 @@ const createAppointment = async (req, res, next) => {
       });
     }
 
-    // Preliminary check for active appointment
+    // Preliminary check for active appointment in this slot
     const existingAppointment = await Appointment.findOne({
       doctorId,
       date: normalizedDate,
-      time: normalizedTime,
+      time: { $gte: slot.startTime, $lt: slot.endTime },
       status: { $in: ['pending', 'confirmed'] }
     });
 
@@ -633,7 +633,7 @@ const rescheduleAppointment = async (req, res, next) => {
       _id: { $ne: appointment._id },
       doctorId: appointment.doctorId._id,
       date: normalizedDate,
-      time: normalizedTime,
+      time: { $gte: slot.startTime, $lt: slot.endTime },
       status: { $in: ['pending', 'confirmed'] }
     });
 
